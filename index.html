@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0D0F24">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#F4F4F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0E0E" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
 <title>Personal Dashboard</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.0/lib/msal-browser.min.js"></script>
@@ -13,48 +14,64 @@
 <script src="capacitor.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box;margin:0;padding:0;}
   /* ── DESIGN TOKENS ── every colour, radius, shadow, type size and motion curve comes from here.
      The older names (--blue, --bg2, --glass-bg, --grad …) are kept because the page code refers to them. */
   :root{
-    /* "Electric", dark only: deep navy surfaces, violet accent (the --blue names are historical) */
-    color-scheme:dark;
-    --bg:#171A38;--bg2:#21254A;--bg3:#0D0F24;--side:#090A1A;
-    --text:#EEF0FF;--text2:#B4B9DE;--text3:#9096C4;
-    --border:rgba(200,205,255,.11);--border2:rgba(200,205,255,.24);
-    --blue:#9D8CFF;--blue-bg:#2A2560;--blue-text:#D6CFFF;
-    --green:#4ADE9A;--green-bg:#10352A;--green-text:#A6F2D7;
-    --amber:#FFB547;--amber-bg:#3A2A0D;--amber-text:#FFD99A;
-    --red:#FF8A8F;--red-bg:#3B1620;--red-text:#FFC2C6;
-    --purple:#C9B6FF;--purple-bg:#2E2458;--purple-text:#E2D8FF;
-    --on-accent:#0D0F24;
-    /* one colour per section: Work, Health, Money, Life (strong, tint, ink on tint) */
-    --sec-work:#9D8CFF;--sec-work-bg:#2A2560;--sec-work-ink:#D6CFFF;
-    --sec-health:#3FD6A0;--sec-health-bg:#10352A;--sec-health-ink:#A6F2D7;
-    --sec-money:#FF9B5E;--sec-money-bg:#3A1F10;--sec-money-ink:#FFCDAE;
-    --sec-life:#FF77A8;--sec-life-bg:#3B1428;--sec-life-ink:#FFC1D7;
+    /* "Mono": greyscale with one lime highlight. Light here, dark in the block below; follows the device.
+       (--blue is the historical name of the accent: black in light mode, lime in dark mode.) */
+    color-scheme:light;
+    --bg:#FFFFFF;--bg2:#EDEDE9;--bg3:#F4F4F2;--side:#FFFFFF;
+    --text:#111111;--text2:#444444;--text3:#666666;
+    --border:#E0E0DB;--border2:#B5B5B0;
+    --blue:#111111;--blue-bg:#EDEDE9;--blue-text:#111111;
+    --lime:#D8FF5C;
+    --green:#1E7A3E;--green-bg:#E3F1E6;--green-text:#145A2C;
+    --amber:#8A5300;--amber-bg:#F7ECD8;--amber-text:#6B4000;
+    --red:#B3261E;--red-bg:#F9E4E2;--red-text:#8C1D17;
+    --purple:#5B4BB0;--purple-bg:#ECE9F7;--purple-text:#45389A;
+    --on-accent:#D8FF5C;
+    --nav-on-bg:#111111;--nav-on-ink:#D8FF5C;
     /* shape */
-    --radius:8px;--radius-lg:12px;--radius-pill:999px;
+    --radius:4px;--radius-lg:5px;--radius-pill:999px;
     /* type */
-    --font-ui:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
-    --font-title:'Space Grotesk','Inter',-apple-system,'Segoe UI',sans-serif;
+    --font-ui:'IBM Plex Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+    --font-title:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;
+    --font-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
     --font-display:var(--font-ui);
     /* space */
     --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
     /* elevation */
-    --shadow-sm:0 1px 2px rgba(0,0,0,.3);
-    --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 20px rgba(0,0,0,.3);
-    --shadow-lg:0 2px 8px rgba(0,0,0,.45),0 28px 64px rgba(0,0,0,.6);
+    --shadow-sm:none;
+    --shadow:none;
+    --shadow-lg:0 2px 8px rgba(0,0,0,.08),0 20px 48px rgba(0,0,0,.16);
     /* motion */
     --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.3,1.35,.5,1);--t-fast:.12s;--t-med:.24s;
-    --focus:0 0 0 3px rgba(157,140,255,.38);
+    --focus:0 0 0 3px rgba(17,17,17,.25);
     --side-w:236px;
     /* legacy aliases */
     --grad:linear-gradient(0deg,var(--blue),var(--blue));
     --grad-soft:linear-gradient(0deg,var(--blue-bg),var(--blue-bg));
     --glass-bg:var(--bg);--glass-border:var(--border);--glass-highlight:transparent;--glass-blur:none;
+  }
+  @media(prefers-color-scheme:dark){
+    :root{
+      color-scheme:dark;
+      --bg:#161616;--bg2:#1F1F1F;--bg3:#0E0E0E;--side:#0E0E0E;
+      --text:#EDEDED;--text2:#B5B5B5;--text3:#8C8C8C;
+      --border:#262626;--border2:#4A4A4A;
+      --blue:#D8FF5C;--blue-bg:#232A0B;--blue-text:#E5FF8F;
+      --green:#7DDB9B;--green-bg:#15261A;--green-text:#B5EEC6;
+      --amber:#F2C14E;--amber-bg:#2B230E;--amber-text:#F8DD99;
+      --red:#FF8A80;--red-bg:#2E1614;--red-text:#FFC2BC;
+      --purple:#C4B5FF;--purple-bg:#231F35;--purple-text:#DED5FF;
+      --on-accent:#0E0E0E;
+      --nav-on-bg:#1F1F1F;--nav-on-ink:#D8FF5C;
+      --shadow-lg:0 2px 8px rgba(0,0,0,.5),0 24px 56px rgba(0,0,0,.6);
+      --focus:0 0 0 3px rgba(216,255,92,.35);
+    }
   }
 
   html{-webkit-text-size-adjust:100%;}
@@ -273,27 +290,21 @@
   .gym-tick{width:22px;height:22px;min-width:22px;border:2px solid var(--border2);border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:none;padding:0;color:var(--on-accent);}
   .gym-tick.on{background:var(--green,#17753A);border-color:var(--green,#17753A);}
   .gym-tick .ic{width:14px;height:14px;}
-  /* Section colours (set on .nav-sec[data-sec], body[data-sec], .mc[data-sec], [data-sec] titles) */
-  [data-sec="work"]{--sec:var(--sec-work);--sec-bg:var(--sec-work-bg);--sec-ink:var(--sec-work-ink);}
-  [data-sec="health"]{--sec:var(--sec-health);--sec-bg:var(--sec-health-bg);--sec-ink:var(--sec-health-ink);}
-  [data-sec="money"]{--sec:var(--sec-money);--sec-bg:var(--sec-money-bg);--sec-ink:var(--sec-money-ink);}
-  [data-sec="life"]{--sec:var(--sec-life);--sec-bg:var(--sec-life-bg);--sec-ink:var(--sec-life-ink);}
-  .sidebar{background:var(--side)!important;}
-  .nav-sec[data-sec] .nav-lbl{display:flex;align-items:center;gap:7px;color:var(--text2);}
-  .nav-sec[data-sec] .nav-lbl::before{content:'';width:8px;height:8px;border-radius:3px;background:var(--sec);flex:none;}
-  .nav-sec[data-sec] .ni.active{background:var(--sec-bg);color:var(--sec-ink);}
-  .nav-sec[data-sec] .ni.active .ic{color:var(--sec);}
+  /* Mono look: outlines not shadows, monospaced numbers and card titles, one lime highlight.
+     (data-sec attributes from the previous look are still set but no longer coloured.) */
+  .sidebar{background:var(--side)!important;border-right:1px solid var(--border);}
+  .ni.active,.nav-sec .ni.active{background:var(--nav-on-bg);color:var(--nav-on-ink);box-shadow:none;}
+  .ni.active .ic{color:var(--nav-on-ink);}
   .nav-sec.nav-bottom{margin-top:auto;padding-top:14px;}
-  body[data-sec] .page.active .ph .pt::after{content:'';display:block;width:36px;height:4px;border-radius:2px;background:var(--sec);margin-top:9px;}
-  body[data-sec="health"] .health-tabs .wkb.active{background:var(--sec);border-color:var(--sec);color:var(--on-accent);}
-  .mc[data-sec]{background:var(--sec-bg);border-color:transparent;}
-  .mc[data-sec] .ml{color:var(--sec-ink);opacity:.9;}
-  .mc[data-sec] .mv{color:var(--sec-ink);}
-  .mc[data-sec] .ms{color:var(--sec-ink);opacity:.8;}
-  .mc[data-sec]::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--sec);}
-  .st[data-sec]{display:flex;align-items:center;gap:8px;}
-  .st[data-sec]::before{content:'';width:4px;height:15px;border-radius:2px;background:var(--sec);flex:none;}
-  .btn.btnp{font-weight:700;}
+  .health-tabs .wkb.active{background:var(--nav-on-bg);border-color:var(--nav-on-bg);color:var(--nav-on-ink);}
+  .card,.mc{box-shadow:none;}
+  .mv{font-family:var(--font-mono);font-weight:600;letter-spacing:-.02em;}
+  .st{font-family:var(--font-mono);font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);}
+  .hl-time,.pl-t,.gr-datelabel{font-family:var(--font-mono);}
+  .pt{letter-spacing:-.025em;}
+  .btn,.wkb,.tag{border-radius:3px;}
+  .btn.btnp{font-weight:600;}
+  a{text-decoration:underline;text-underline-offset:2px;}
   /* Home: lead sections */
   .hl-lead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px;}
   @media(max-width:720px){.hl-lead{grid-template-columns:minmax(0,1fr);}}
@@ -392,8 +403,10 @@
   ::-webkit-scrollbar-track{background:transparent;}
   ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:6px;border:2px solid transparent;background-clip:padding-box;}
   ::-webkit-scrollbar-thumb:hover{background:var(--text3);background-clip:padding-box;}
-  input[type="date"]::-webkit-calendar-picker-indicator,
-  input[type="time"]::-webkit-calendar-picker-indicator{filter:invert(.85) brightness(1.3);}
+  @media(prefers-color-scheme:dark){
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="time"]::-webkit-calendar-picker-indicator{filter:invert(.85) brightness(1.3);}
+  }
   ::selection{background:var(--blue);color:var(--on-accent);}
   .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(15,15,12,.36);z-index:255;}
   .sidebar-overlay.open{display:block;animation:overlayIn .16s ease;}
