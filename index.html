@@ -8,8 +8,8 @@
 <meta name="color-scheme" content="light dark">
 <script>try{var t=localStorage.getItem('harvey-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 <title>Personal Dashboard</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.0/lib/msal-browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" integrity="sha512-ZwR1/gSZM3ai6vCdI+LVF1zSq/5HznD3ZSTk7kajkaj4D292NLuduDCO1c/NT8Id+jE58KYLKT7hXnbtryGmMg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.0/lib/msal-browser.min.js" integrity="sha384-f9JdajCjfym6jIjyKQGYima+IG1CFgtHqeEmrhcjksQ9wEyc/lnN+jau47TfBD/p" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <!-- Only present/used inside the Android app (Capacitor). On the web version this 404s
      harmlessly — a failed <script> load doesn't throw, it just does nothing. -->
 <script src="capacitor.js"></script>
@@ -296,11 +296,30 @@
   .today-row.amber .today-ico{background:var(--amber-bg);color:var(--amber);}
   .today-row.accent .today-ico{background:var(--blue-bg);color:var(--blue);}
   /* Health: one tab strip shared by the Health overview and its sections */
-  .health-tabs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;max-width:1120px;margin:0 auto;padding:24px 44px 2px;}
-  body.on-health .page{padding-top:18px;}
-  @media(min-width:721px) and (max-width:1100px){.health-tabs{padding:20px 28px 2px;}}
-  @media(max-width:720px){.health-tabs{padding:14px 16px 2px;}body.on-health .page{padding-top:12px;}}
-  .health-tabs[hidden]{display:none;}
+  /* Navigation: top bar (PC) / bottom bar (phone) for the five areas, tabs for the pages inside each */
+  .sidebar,.nav-bubble,.sidebar-overlay,.sidebar-overlay.open{display:none!important;}
+  .topnav{position:sticky;top:0;z-index:300;background:var(--bg3);border-bottom:1px solid var(--border);}
+  .tn-row{display:flex;align-items:center;gap:18px;max-width:1240px;margin:0 auto;padding:10px 44px;}
+  .tn-logo{font-family:var(--font-mono);font-weight:600;font-size:15px;letter-spacing:-.02em;}
+  .tn-areas{display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none;}
+  .tn-area{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border:none;border-radius:var(--radius);background:none;color:var(--text2);font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;}
+  .tn-area:hover{background:var(--bg2);color:var(--text);}
+  .tn-area.active{background:var(--nav-on-bg);color:var(--nav-on-ink);font-weight:600;}
+  .tn-tools{display:flex;gap:6px;}
+  .area-tabs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;max-width:1240px;margin:0 auto;padding:0 44px 10px;}
+  .area-tabs[hidden]{display:none;}
+  .area-tabs .wkb{white-space:nowrap;}
+  body.on-area .page{padding-top:22px;}
+  .phone-only{display:none!important;}
+  @media(min-width:721px) and (max-width:1100px){.tn-row{padding:10px 28px;}.area-tabs{padding:0 28px 10px;}}
+  @media(max-width:720px){
+    .tn-row{display:none;}
+    body:not(.on-area) .topnav{display:none;}
+    .area-tabs{padding:10px 16px;}
+    body.on-area .page{padding-top:12px;}
+    .phone-only{display:inline-flex!important;}
+    .bn-item span{font-size:10px;}
+  }
   .health-tabs .wkb{white-space:nowrap;}
   .hl-card{cursor:pointer;}
   .hl-card .mv{font-size:20px;}
@@ -323,6 +342,55 @@
   .btn,.wkb,.tag{border-radius:3px;}
   .btn.btnp{font-weight:600;}
   a{text-decoration:underline;text-underline-offset:2px;}
+  /* Home: the day view */
+  .day-sec{margin-bottom:16px;}
+  .day-grid .home-side{position:sticky;top:16px;}
+  .day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
+  .day-head .st{margin:0;}
+  .day-count{font-family:var(--font-mono);font-size:11px;color:var(--text3);}
+  .day-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:0.5px solid var(--border);min-height:42px;}
+  .day-row:last-child{border-bottom:none;}
+  .day-row.late .day-title{color:var(--red-text);}
+  .day-row.done .day-title{text-decoration:line-through;color:var(--text3);}
+  .day-row.past{opacity:.5;}
+  .day-row.link{cursor:pointer;}
+  .day-time{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--text2);min-width:44px;}
+  .day-main{flex:1;min-width:0;}
+  .day-title{font-size:13.5px;font-weight:500;overflow-wrap:anywhere;}
+  .day-sub{font-size:11.5px;color:var(--text3);margin-top:1px;}
+  .day-tick{width:24px;height:24px;min-width:24px;border:1.5px solid var(--border2);border-radius:5px;background:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;color:var(--on-accent);}
+  .day-tick.on{background:var(--blue);border-color:var(--blue);}
+  .day-tick .ic{width:15px;height:15px;}
+  .day-tick.ghost{border-style:dashed;cursor:default;opacity:.5;}
+  .day-sub-h{font-family:var(--font-mono);font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin:10px 0 2px;}
+  .day-empty{font-size:13px;color:var(--text3);padding:4px 0;}
+  .day-act{font-size:11.5px;padding:4px 10px;min-height:0;}
+  /* timeline */
+  .tl{position:relative;margin-top:4px;}
+  .tl-item{display:grid;grid-template-columns:58px 14px minmax(0,1fr);column-gap:8px;position:relative;}
+  .tl-when{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--text2);padding-top:11px;text-align:right;line-height:1.2;}
+  .tl-when.blk{font-family:var(--font-ui);font-size:11.5px;color:var(--text3);font-weight:600;}
+  .tl-rail{position:relative;}
+  .tl-rail::before{content:'';position:absolute;left:6px;top:0;bottom:0;width:2px;background:var(--border);}
+  .tl-item:first-child .tl-rail::before{top:16px;}
+  .tl-item:last-child .tl-rail::before{bottom:calc(100% - 16px);}
+  .tl-dot{position:absolute;left:2px;top:12px;width:10px;height:10px;border-radius:50%;background:var(--bg);border:2px solid var(--text3);}
+  .tl-item.done .tl-dot{background:var(--text3);}
+  .tl-item.late .tl-dot{border-color:var(--red);}
+  .tl-item.block .tl-dot{border-radius:3px;}
+  .tl-body{min-width:0;border-bottom:0.5px solid var(--border);}
+  .tl-item:last-child .tl-body{border-bottom:none;}
+  .tl-body .day-row{border-bottom:none;}
+  .tl-kind{font-family:var(--font-mono);font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);border:1px solid var(--border2);border-radius:3px;padding:1px 5px;white-space:nowrap;}
+  .tl-now{display:grid;grid-template-columns:58px 14px minmax(0,1fr);column-gap:8px;align-items:center;margin:2px 0;}
+  .tl-now span:first-child{font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--text);text-align:right;}
+  .tl-now span:last-child{height:2px;background:var(--text);border-radius:1px;}
+  .tl-now i{width:10px;height:10px;border-radius:50%;background:var(--text);margin-left:2px;}
+  :root:not([data-theme="light"]) .tl-now span:first-child{color:var(--blue);}
+  .tl-blk-head{display:flex;align-items:center;gap:8px;padding:9px 0 3px;cursor:pointer;}
+  .tl-blk-head b{font-size:13.5px;font-weight:600;}
+  .tl-blk-rows .day-row{padding:6px 0;min-height:36px;}
+  .tl-blk-rows .day-title{font-size:13px;}
   /* Home: lead sections */
   .hl-lead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px;}
   @media(max-width:720px){.hl-lead{grid-template-columns:minmax(0,1fr);}}
@@ -397,6 +465,7 @@
   .pl-t.half{opacity:.5;font-size:9px;}
   .pl-c.half{border-top-style:dashed;}
   .pl-task:focus-visible,.pl-item:focus-visible,.pl-c:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;}
+  .pl-item [data-plan-done]{background:var(--bg)!important;border:1px solid currentColor!important;border-radius:3px;padding:1px 2px!important;margin-left:2px;}
   .pl-item button{background:none;border:none;color:inherit;cursor:pointer;padding:0 1px;display:inline-flex;}
   .pl-item .ic{width:12px;height:12px;}
   .pl-pick{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:9px 12px;border-radius:8px;background:var(--blue-bg);color:var(--blue-text);font-size:13px;margin-bottom:10px;}
@@ -449,9 +518,8 @@
   /* Below 1100px Home stacks in reading order: today, weather, totals, then the rest */
   @media(max-width:1100px){
     .home-grid{display:flex;flex-direction:column;align-items:stretch;gap:0;}
-    .home-main,.home-side{display:contents;}
-    .hl-lead,#hl-soon-card{order:0;}#h-today{order:1;}#h-weather{order:2;}#hm{order:3;}
-    .home-main>*:not(#h-today):not(.hl-lead):not(#hl-soon-card){order:4;}
+    .home-main,.home-side{display:block;}
+    .day-grid .home-side{position:static;}
   }
 
   /* ── DESKTOP: docked sidebar, content uses the width ── */
@@ -461,7 +529,7 @@
     .page{padding:40px 44px 80px;max-width:1120px;}
     #page-home{max-width:1240px;}
     .pt{font-size:32px;}
-    .sync-badge{left:calc(var(--side-w) + 16px);bottom:14px;}
+    .sync-badge{left:16px;bottom:14px;}
   }
   @media(min-width:721px) and (max-width:1100px){
     .page{padding:32px 28px 72px;}
@@ -954,14 +1022,17 @@
 
 <main class="main">
 
-<div id="health-tabs" class="health-tabs" role="tablist" aria-label="Health" hidden>
-  <button class="wkb" data-h="health" onclick="nav('health')">Overview</button>
-  <button class="wkb" data-h="gym" onclick="nav('gym')">Gym</button>
-  <button class="wkb" data-h="golf" onclick="nav('golf')">Golf</button>
-  <button class="wkb" data-h="mobility" onclick="nav('mobility')">Mobility</button>
-  <button class="wkb" data-h="weight" onclick="nav('weight')">Weight</button>
-  <button class="wkb" data-h="grooming" onclick="nav('grooming')">Grooming</button>
-</div>
+<header class="topnav" id="topnav">
+  <div class="tn-row">
+    <div class="tn-logo">Harvey</div>
+    <nav class="tn-areas" aria-label="Main"><button class="tn-area" data-area="home" onclick="navArea('home')"><svg class="ic sm" aria-hidden="true"><use href="#i-home"/></svg>Home</button><button class="tn-area" data-area="work" onclick="navArea('work')"><svg class="ic sm" aria-hidden="true"><use href="#i-list"/></svg>Work</button><button class="tn-area" data-area="money" onclick="navArea('money')"><svg class="ic sm" aria-hidden="true"><use href="#i-wallet"/></svg>Money</button><button class="tn-area" data-area="health" onclick="navArea('health')"><svg class="ic sm" aria-hidden="true"><use href="#i-pulse"/></svg>Health</button><button class="tn-area" data-area="life" onclick="navArea('life')"><svg class="ic sm" aria-hidden="true"><use href="#i-heart"/></svg>Life</button></nav>
+    <div class="tn-tools">
+      <button class="iconbtn" onclick="openPalette()" aria-label="Search and commands" title="Search and commands (Ctrl K)"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
+      <button class="iconbtn" onclick="navById('settings')" aria-label="Settings and sync" title="Settings and sync"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></button>
+    </div>
+  </div>
+  <div id="area-tabs" class="area-tabs" role="tablist" hidden></div>
+</header>
 
 <!-- HEALTH OVERVIEW -->
 <div id="page-health" class="page">
@@ -1006,36 +1077,18 @@
   <div class="ph rb">
     <div><div class="eyebrow" id="home-date"></div><div class="pt" id="home-greeting">Good morning</div></div>
     <div class="fl">
-      <button class="iconbtn" onclick="openPalette()" aria-label="Search and commands" title="Search and commands (Ctrl K)"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
+      <button class="iconbtn phone-only" onclick="openPalette()" aria-label="Search and commands" title="Search and commands (Ctrl K)"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
+      <button class="iconbtn phone-only" onclick="navById('settings')" aria-label="Settings and sync" title="Settings and sync"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></button>
       <button class="btn btnp" onclick="openModal('spend')"><svg class="ic sm" aria-hidden="true"><use href="#i-plus"/></svg>Spend</button>
     </div>
   </div>
-  <div class="home-grid">
+  <div class="home-grid day-grid">
     <div class="home-main">
-      <div class="hl-lead">
-        <div class="card"><div class="flb mb12"><div class="st" style="margin:0">Today's plan</div><button class="btn" style="font-size:12px;padding:5px 10px;min-height:0" onclick="navById('planner')">Planner</button></div><div id="hl-plan"></div></div>
-        <div class="card"><div class="flb mb12"><div class="st" style="margin:0">Today's calendar</div><button class="btn" style="font-size:12px;padding:5px 10px;min-height:0" onclick="navById('calendar')">Calendar</button></div><div id="hl-cal"></div></div>
-      </div>
-      <div class="card mb16" id="hl-soon-card"><div class="st">Coming up</div><div id="hl-soon"></div></div>
-      <div id="h-today" class="mb16"></div>
-      <div class="card mb16">
-        <div class="flb mb12"><div class="st" style="margin:0">This week</div><button class="btn" style="font-size:12px;padding:5px 10px;min-height:0" onclick="navById('calendar')">Open calendar</button></div>
-        <div id="home-cal-msg"></div>
-        <div id="home-cal-week" style="display:grid;grid-template-columns:repeat(7,minmax(70px,1fr));gap:6px;overflow-x:auto"></div>
-      </div>
-      <div class="mb16">
-        <div class="card">
-          <div class="st">Today's note</div>
-          <div id="h-note"></div>
-          <textarea class="inp" id="h-note-inp" placeholder="Write something about today..." style="margin-top:8px;min-height:60px;"></textarea>
-          <div style="margin-top:8px;"><button class="btn btnp" onclick="saveHomeNote()">Save note</button></div>
-        </div>
-      </div>
+      <section class="card day-sec" id="day-timeline" aria-label="Today"></section>
+      <section class="card day-sec" id="day-due" aria-label="Due or overdue"></section>
+      <section class="card day-sec" id="day-soon" aria-label="Coming up"></section>
     </div>
-    <aside class="home-side">
-      <div id="h-weather" class="mb16"></div>
-      <div class="g4 mb16" id="hm"></div>
-    </aside>
+    <aside class="home-side"><section class="card day-sec" id="day-important" aria-label="Important"></section></aside>
   </div>
 </div>
 
@@ -1409,7 +1462,8 @@
     <div id="settings-msg" style="margin-top:10px;font-size:13px;"></div>
   </div>
 
-  <div class="card mb16">
+  <!-- Supabase sync: hidden 2026-12-15, the Supabase project no longer exists. Code kept as is. -->
+  <div class="card mb16" id="sb2-card" style="display:none">
     <div class="flb mb12"><div class="st" style="margin:0">Supabase sync</div><span class="tag tp" id="sb2-active-badge" style="display:none">Active</span></div>
     <p style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.6">An alternative to OneDrive for anyone who'd rather not use a Microsoft account — sign in with just an email and password. Handy if a friend wants to use this dashboard for themselves. Use <strong>one</strong> sync method at a time, not both, to avoid conflicting saves.</p>
 
@@ -1551,10 +1605,11 @@
 </div>
 
 <nav class="bottom-nav" id="bottom-nav">
-  <button class="bn-item active" data-page="home" onclick="nav('home',this)"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button>
-  <button class="bn-item" data-page="budget" onclick="nav('budget',this)"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>Budget</span></button>
-  <button class="bn-item" data-page="notes" onclick="nav('notes',this)"><svg class="ic" aria-hidden="true"><use href="#i-notes"/></svg><span>Notes</span></button>
-  <button class="bn-item" onclick="toggleSidebar()"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>More</span></button>
+  <button class="bn-item active" data-area="home" onclick="navArea('home')"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button>
+  <button class="bn-item" data-area="work" onclick="navArea('work')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Work</span></button>
+  <button class="bn-item" data-area="money" onclick="navArea('money')"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>Money</span></button>
+  <button class="bn-item" data-area="health" onclick="navArea('health')"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg><span>Health</span></button>
+  <button class="bn-item" data-area="life" onclick="navArea('life')"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Life</span></button>
 </nav>
 
 <!-- MOBILITY dock (outside .page so position:fixed is never trapped by the page animation) -->
@@ -2442,26 +2497,8 @@ function renderHome(){
   applyProfile();
   const d=new Date();
   document.getElementById('home-date').textContent=d.toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long'});
-  const md=getMonthData(curKey);
-  const totalPockets=S.pockets.reduce((a,p)=>a+(md.pocketAmounts[p.id]||0),0);
-  const totalIncome=md.income.reduce((a,i)=>a+i.amount,0);
-  const totalBills=S.bills.filter(b=>b.active).reduce((a,b)=>a+b.amount,0);
-  const allT=S.projects.flatMap(p=>p.todos);
-  const sm=stageMoney(d);
-  const soonBills=S.bills.filter(b=>b.active&&!billPaidNext(b)&&daysUntilDue(b.due)<=7);
-  const dueList=allDueTasks().filter(x=>x.due<=TODAYSTR),overdue=dueList.filter(x=>x.due<TODAYSTR).length;
-  const tile=(page,label,value,sub,color)=>`<div class="mc" onclick="navById('${page}')" style="cursor:pointer"><div class="ml">${label}</div><div class="mv"${color?` style="color:${color}"`:''}>${value}</div><div class="ms">${sub}</div></div>`;
-  document.getElementById('hm').innerHTML=
-    (()=>{const sd=billsStillDue(curKey);return tile('bills','Bills still due this month',euro(sd.reduce((a,b)=>a+b.amount,0)),sd.length?sd.length+' unpaid':'All paid','');})()+
-    tile('budget','Left this stage',sm&&sm.inc>0?(sm.left<0?'-':'')+euro(Math.abs(sm.left)):'–',sm?sm.st.name:'No pay stage today',sm&&sm.left<0?'var(--red)':'')+
-    tile('bills','Bills next 7 days',euro(soonBills.reduce((a,b)=>a+b.amount,0)),soonBills.length?`${soonBills.length} unpaid`:'Nothing due','')+
-    tile('important','Tasks due',String(dueList.length),overdue?`${overdue} overdue`:dueList.length?'Due today':'Nothing due today',overdue?'var(--red)':'');
-  const tn=S.notes.find(n=>n.date===TODAYSTR);
-  document.getElementById('h-note').innerHTML=tn?`<div style="font-size:13px;color:var(--text2);font-style:italic;line-height:1.5">"${uiEsc(tn.text)}"</div><div style="font-size:11px;color:var(--text3);margin-top:4px">Today</div>`:'<div style="font-size:13px;color:var(--text3)">No note yet for today.</div>';
-  renderHomeLead();
-  renderToday();
-  renderWeather();
-  renderHomeCalendarWeek();
+  renderDayView();
+  homeFetchToday();
 }
 function saveHomeNote(){
   const val=document.getElementById('h-note-inp').value.trim();if(!val)return;
@@ -2921,7 +2958,7 @@ function renderTransactions(){
     const cat=S.pockets.find(c=>c.id===t.categoryId)||{name:'Uncategorised',color:'#888'};
     return `<div style="display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:0.5px solid var(--border)">
       <div style="width:9px;height:9px;border-radius:50%;background:${cat.color}"></div>
-      <div><div style="font-size:13px">${uiEsc(t.note||cat.name)}</div><div style="font-size:11px;color:var(--text3)">${cat.name} · ${fmtDate(t.date).replace(', '+new Date(t.date+'T12:00:00').getFullYear(),'')}</div></div>
+      <div><div style="font-size:13px">${uiEsc(t.note||cat.name)}</div><div style="font-size:11px;color:var(--text3)">${uiEsc(cat.name)} · ${fmtDate(t.date).replace(', '+new Date(t.date+'T12:00:00').getFullYear(),'')}</div></div>
       <span style="font-size:13px;font-weight:600">${euro(t.amount)}</span>
       <div class="fl" style="gap:2px"><button class="btn-icon" onclick="editTransaction(${t.id})" title="Edit">✎</button><button class="btn-icon" onclick="deleteTransaction(${t.id})">✕</button></div>
     </div>`;
@@ -3359,7 +3396,7 @@ function renderWishlist(){
   document.getElementById('wish-list').innerHTML=cats.map(cat=>{
     const items=S.wishlist.filter(w=>w.cat===cat).sort((a,b)=>(a.done?1:0)-(b.done?1:0));
     const open=items.filter(w=>!w.done),toGo=open.reduce((a,w)=>a+(+w.cost||0),0);
-    return `<div class="card mb12"><div class="flb mb12"><div class="st" style="margin:0">${cat}</div><div class="fl" style="gap:6px">${toGo?`<span class="tag tg">${euro(toGo)} to go</span>`:''}<span class="tag tb">${open.length}${open.length!==items.length?' of '+items.length:''}</span></div></div>${items.map(w=>`<div style="display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:0.5px solid var(--border);${w.done?'opacity:.6':''}"><div onclick="toggleWishDone(${w.id})" title="${w.done?'Mark not done':'Mark done'}" style="width:16px;height:16px;min-width:16px;border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;${w.done?'background:var(--blue);color:var(--on-accent);font-size:10px':'border:1.5px solid var(--border2)'}">${w.done?'✓':''}</div><span style="font-size:15px">${w.ico}</span><span style="flex:1;font-size:13px;${w.done?'text-decoration:line-through':''}">${w.name}${w.done&&w.doneAt?`<span style="font-size:11px;color:var(--text3)"> · done ${niceDay(w.doneAt)}</span>`:''}</span>${w.cost?`<span style="font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums">${euro(w.cost)}</span>`:''}${w.link?`<button class="btn-icon" onclick="openWishLink(${w.id})" title="Open link">↗</button>`:''}<button class="btn-icon" onclick="editWish(${w.id})" title="Edit">✎</button><button class="btn-icon" onclick="S.wishlist=S.wishlist.filter(x=>x.id!==${w.id});saveState();renderWishlist();">✕</button></div>`).join('')}</div>`;
+    return `<div class="card mb12"><div class="flb mb12"><div class="st" style="margin:0">${uiEsc(cat)}</div><div class="fl" style="gap:6px">${toGo?`<span class="tag tg">${euro(toGo)} to go</span>`:''}<span class="tag tb">${open.length}${open.length!==items.length?' of '+items.length:''}</span></div></div>${items.map(w=>`<div style="display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:0.5px solid var(--border);${w.done?'opacity:.6':''}"><div onclick="toggleWishDone(${w.id})" title="${w.done?'Mark not done':'Mark done'}" style="width:16px;height:16px;min-width:16px;border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;${w.done?'background:var(--blue);color:var(--on-accent);font-size:10px':'border:1.5px solid var(--border2)'}">${w.done?'✓':''}</div><span style="font-size:15px">${uiEsc(w.ico)}</span><span style="flex:1;font-size:13px;${w.done?'text-decoration:line-through':''}">${uiEsc(w.name)}${w.done&&w.doneAt?`<span style="font-size:11px;color:var(--text3)"> · done ${niceDay(w.doneAt)}</span>`:''}</span>${w.cost?`<span style="font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums">${euro(w.cost)}</span>`:''}${w.link?`<button class="btn-icon" onclick="openWishLink(${w.id})" title="Open link">↗</button>`:''}<button class="btn-icon" onclick="editWish(${w.id})" title="Edit">✎</button><button class="btn-icon" onclick="S.wishlist=S.wishlist.filter(x=>x.id!==${w.id});saveState();renderWishlist();">✕</button></div>`).join('')}</div>`;
   }).join('');
 }
 
@@ -3918,7 +3955,7 @@ function openModal(type,extra){
     pocket:`<div class="fr"><label class="fl2">Pocket name</label><input class="inp" id="m-name" placeholder="e.g. Holidays"></div>`,
     spend:`<div class="fr"><label class="fl2">Amount (€)</label><input type="number" class="inp" id="m-amount" placeholder="0.00" step="0.01" inputmode="decimal"></div><div class="fr"><label class="fl2">Pocket</label><select class="inp" id="m-tcat">${S.pockets.length?S.pockets.map(c=>`<option value="${c.id}"${String(c.id)===LS.get('harvey-last-pocket')?' selected':''}>${uiEsc(c.name)}</option>`).join(''):'<option value="">Add a pocket first</option>'}</select></div><div class="fr"><label class="fl2">Date</label><input type="date" class="inp" id="m-tdate" value="${TODAYSTR}"></div><div class="fr"><label class="fl2">Note (optional)</label><input class="inp" id="m-tnote" placeholder="e.g. Tesco, lunch"></div>`,
 
-    income:`<div class="fr"><label class="fl2">Source name</label><input class="inp" id="m-name" placeholder="e.g. Salary"></div><div class="fr"><label class="fl2">Amount (€)</label><input type="number" class="inp" id="m-amount" placeholder="0"></div><div class="fr"><label class="fl2">Which stage?</label><select class="inp" id="m-istage">${S.budgetStages.map(s=>`<option value="${s.id}">${s.name} (days ${s.startDay}–${s.endDay>=31?'end':s.endDay})</option>`).join('')}</select></div><div class="fr"><label class="fl2">Frequency</label><select class="inp" id="m-freq"><option>Monthly</option><option>Weekly</option><option>Variable</option></select></div>`,
+    income:`<div class="fr"><label class="fl2">Source name</label><input class="inp" id="m-name" placeholder="e.g. Salary"></div><div class="fr"><label class="fl2">Amount (€)</label><input type="number" class="inp" id="m-amount" placeholder="0"></div><div class="fr"><label class="fl2">Which stage?</label><select class="inp" id="m-istage">${S.budgetStages.map(s=>`<option value="${s.id}">${uiEsc(s.name)} (days ${s.startDay}–${s.endDay>=31?'end':s.endDay})</option>`).join('')}</select></div><div class="fr"><label class="fl2">Frequency</label><select class="inp" id="m-freq"><option>Monthly</option><option>Weekly</option><option>Variable</option></select></div>`,
     bill:`<div class="fr"><label class="fl2">Name</label><input class="inp" id="m-name" placeholder="e.g. Netflix"></div><div class="fr"><label class="fl2">Amount (€)</label><input type="number" class="inp" id="m-amount" placeholder="0"></div><div class="fr"><label class="fl2">Due day</label><input type="number" class="inp" id="m-due" placeholder="1–31" min="1" max="31"></div><div class="fr"><label class="fl2">Category</label><select class="inp" id="m-cat"><option>Housing</option><option>Utilities</option><option>Entertainment</option><option>Health</option><option>Transport</option><option>Other</option></select></div>`,
     saving:`<div class="fr"><label class="fl2">Label (e.g. May 2026)</label><input class="inp" id="m-label" placeholder="Month Year"></div><div class="fr"><label class="fl2">Amount saved (€)</label><input type="number" class="inp" id="m-amount" placeholder="0"></div>`,
     project:`<div class="fr"><label class="fl2">Project name</label><input class="inp" id="m-name" placeholder="e.g. Client App"></div>`,
@@ -3929,7 +3966,7 @@ function openModal(type,extra){
     projectNote:`<div class="fr"><label class="fl2">Title</label><input class="inp" id="m-ntitle" placeholder="e.g. Design decisions, API notes…"></div><div class="fr"><label class="fl2">Note</label><textarea class="inp" id="m-nbody" placeholder="Write your note here…" style="min-height:120px;"></textarea></div>`,
     timeLog:`<div class="fr"><label class="fl2">Project</label><select class="inp" id="m-tproj">${S.timeProjects.map(p=>`<option value="${p.id}" style="color:${p.color}">● ${uiEsc(p.name)}</option>`).join('')}</select></div><div class="fr"><label class="fl2">Date</label><input type="date" class="inp" id="m-tdate" value="${TODAYSTR}"></div><div class="g2" style="gap:8px;margin-bottom:9px;"><div><label class="fl2">Start time</label><input type="time" class="inp" id="m-tstart" value="09:00" oninput="ttRecalc()"></div><div><label class="fl2">End time</label><input type="time" class="inp" id="m-tend" value="10:00" oninput="ttRecalc()"></div></div><div class="fr" style="margin-bottom:6px"><label class="fl2">Quick duration</label><div class="fl" style="gap:6px;flex-wrap:wrap"><button class="wkb" onclick="ttApplyPreset(15)">15m</button><button class="wkb" onclick="ttApplyPreset(30)">30m</button><button class="wkb" onclick="ttApplyPreset(45)">45m</button><button class="wkb" onclick="ttApplyPreset(60)">1h</button><button class="wkb" onclick="ttApplyPreset(90)">1h 30m</button><button class="wkb" onclick="ttApplyPreset(120)">2h</button></div></div><div id="tt-duration-preview" style="font-size:12px;color:var(--text2);margin-bottom:10px;min-height:16px"></div><div class="fr"><label class="fl2">Notes (optional)</label><input class="inp" id="m-tnotes" placeholder="What did you work on?"></div>`,
     timeProject:`<div class="fr"><label class="fl2">Project name</label><input class="inp" id="m-tpname" placeholder="e.g. Client work"></div><div class="fr"><label class="fl2">Colour</label><select class="inp" id="m-tpcolor"><option value="#185FA5">Blue</option><option value="#1D9E75">Green</option><option value="#BA7517">Amber</option><option value="#D85A30">Orange</option><option value="#534AB7">Purple</option><option value="#D4537E">Pink</option><option value="#A32D2D">Red</option></select></div>`,
-    taskTime:`<div style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.6">Task completed: <strong id="m-taskname"></strong></div><div class="fr"><label class="fl2">Time spent</label><div class="g2" style="gap:8px"><input type="number" class="inp" id="m-th" placeholder="hrs" min="0" style="text-align:center"><input type="number" class="inp" id="m-tm" placeholder="mins" min="0" max="59" style="text-align:center"></div></div><div class="fr"><label class="fl2">Log to project</label><select class="inp" id="m-ttproj">${S.timeProjects.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select></div>`,
+    taskTime:`<div style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.6">Task completed: <strong id="m-taskname"></strong></div><div class="fr"><label class="fl2">Time spent</label><div class="g2" style="gap:8px"><input type="number" class="inp" id="m-th" placeholder="hrs" min="0" style="text-align:center"><input type="number" class="inp" id="m-tm" placeholder="mins" min="0" max="59" style="text-align:center"></div></div><div class="fr"><label class="fl2">Log to project</label><select class="inp" id="m-ttproj">${S.timeProjects.map(p=>`<option value="${p.id}">${uiEsc(p.name)}</option>`).join('')}</select></div>`,
     todo:`<div class="fr"><label class="fl2">Task name</label><input class="inp" id="m-text" placeholder="What needs doing?"></div><div class="fr"><label class="fl2">Due date (optional)</label><input type="date" class="inp" id="m-duedate"></div><div class="fr"><label class="fl2">Type</label><select class="inp" id="m-tag"><option value="work" selected>Work</option><option value="personal">Personal</option></select></div>`,
     calEvent:`<div class="fr"><label class="fl2">Title</label><input class="inp" id="m-etitle" placeholder="e.g. Dentist appointment"></div><div class="g2" style="gap:8px;margin-bottom:11px;align-items:end"><div><label class="fl2">Date</label><input type="date" class="inp" id="m-edate" value="${(extra&&extra.date)||TODAYSTR}"></div><label style="display:flex;align-items:center;gap:7px;cursor:pointer;height:44px;padding-left:2px"><input type="checkbox" id="m-eallday" onchange="toggleAllDayFields()" style="width:auto;cursor:pointer"> All-day</label></div><div id="m-etime-wrap"><div class="g2" style="gap:8px;margin-bottom:9px;"><div><label class="fl2">Start time</label><input type="time" class="inp" id="m-estart" value="09:00" oninput="evRecalc()"></div><div><label class="fl2">End time</label><input type="time" class="inp" id="m-eend" value="10:00" oninput="evRecalc()"></div></div><div class="fr" style="margin-bottom:6px"><label class="fl2">Quick duration</label><div class="fl" style="gap:6px;flex-wrap:wrap"><button class="wkb" onclick="evApplyPreset(15)">15m</button><button class="wkb" onclick="evApplyPreset(30)">30m</button><button class="wkb" onclick="evApplyPreset(45)">45m</button><button class="wkb" onclick="evApplyPreset(60)">1h</button><button class="wkb" onclick="evApplyPreset(90)">1h 30m</button><button class="wkb" onclick="evApplyPreset(120)">2h</button></div></div><div id="ev-duration-preview" style="font-size:12px;color:var(--text2);margin-bottom:10px;min-height:16px"></div></div><div class="fr"><label class="fl2">Location (optional)</label><input class="inp" id="m-eloc" placeholder="e.g. Office"></div><div class="fr" style="margin-bottom:0"><label class="fl2">Repeats</label><select class="inp" id="m-erepeat" onchange="toggleRecurrenceEnd()"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></div><div class="fr" id="m-erepeat-end-row" style="display:none;margin-top:11px"><label class="fl2">Repeat until (optional)</label><input type="date" class="inp" id="m-eruntil"></div>`,
     dateIdea:(()=>{
@@ -6362,7 +6399,7 @@ function enhanceUI(root){
   new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(run);}}).observe(document.body,{childList:true,subtree:true});
   enhanceUI(document);
 
-  document.getElementById('h-today').addEventListener('click',e=>{
+  document.getElementById('h-today')?.addEventListener('click',e=>{
     if(e.target.closest('[data-today-more]')){_todayAll=!_todayAll;renderToday();return;}
     const b=e.target.closest('[data-today]');if(!b)return;
     const r=_todayRows[+b.dataset.today];if(!r)return;
@@ -6988,6 +7025,7 @@ function renderPlanPickbar(){
   const cur=_planPick.plan!=null?(((S.weekPlan||[]).find(x=>String(x.id)===String(_planPick.plan))||{}).mins||60):_planLen;
   el.innerHTML=`<div class="pl-pick" style="flex-wrap:wrap"><span>${_planPick.plan!=null?'Moving':'Placing'} <strong>${uiEsc(text)}</strong>: tap a time on the grid.</span>
     <span class="fl" style="gap:4px;flex-wrap:wrap" role="group" aria-label="Length">${PLAN_LENS.map(m=>`<button class="wkb${m===cur?' active':''}" style="font-size:11.5px;padding:3px 8px" aria-pressed="${m===cur}" onclick="planSetLen(${m})">${planLenLabel(m)}</button>`).join('')}</span>
+    ${_planPick.plan!=null?`<button class="btn btnp" style="font-size:12px;padding:4px 10px" onclick="const id=_planPick.plan;_planPick=null;planDone(id)">✓ Mark done</button>`:''}
     <button class="btn" style="font-size:12px;padding:4px 10px" onclick="_planPick=null;renderPlanner()">Cancel</button></div>`;
 }
 function wirePlanner(){
@@ -7857,6 +7895,139 @@ function briefingWebCheck(){
 setInterval(()=>{briefingWebCheck();try{if(giftTaskCheck())renderHome();}catch(e){}},60000);
 setTimeout(()=>{briefingWebCheck();try{if(giftTaskCheck()&&document.getElementById('page-home')?.classList.contains('active'))renderHome();}catch(e){}scheduleBriefingSoon();},5000);
 
+// ── HOME: THE DAY VIEW ──
+// One scroll of today: Work · Plans · Grooming · Workout, and Important beside it (below on phones).
+// Today's Outlook meetings are fetched once and reused for 10 minutes (they show under Plans).
+var _homeCalAt=0;
+async function homeFetchToday(force){
+  const today=localDateStr(new Date());
+  if(!force&&_homeCal.state==='ok'&&_homeCal.day===today&&Date.now()-_homeCalAt<10*60000)return;
+  try{
+    const token=await getTokenSilent();
+    if(!token){_homeCal={state:'out'};renderDayTimeline();return;}
+    const st=new Date();st.setHours(0,0,0,0);const en=new Date(st);en.setDate(en.getDate()+1);
+    _homeCal={state:'ok',day:today,events:await fetchOutlookEvents(st,en,token)};_homeCalAt=Date.now();
+  }catch(e){_homeCal={state:'err'};}
+  renderDayTimeline();
+}
+function dayTick(on,onclick,label){
+  return `<button class="day-tick${on?' on':''}" ${on&&!onclick?'disabled':''} ${onclick?`onclick="${onclick}"`:''} aria-pressed="${on}" aria-label="${uiEsc(label||(on?'Done':'Mark done'))}" title="${on?'Done':'Mark done'}">${on?ic('check'):''}</button>`;
+}
+function dayRow(o){
+  return `<div class="day-row${o.cls?' '+o.cls:''}"${o.go?` onclick="navById('${o.go}')" role="link" tabindex="0"`:''}>${o.tick!=null?o.tick:''}${o.time!=null?`<span class="day-time">${uiEsc(o.time)}</span>`:''}<div class="day-main"><div class="day-title">${uiEsc(o.title)}</div>${o.sub?`<div class="day-sub">${uiEsc(o.sub)}</div>`:''}</div>${o.after||''}</div>`;
+}
+function dayHead(title,count,btn){return `<div class="day-head"><div class="st">${title}</div><div class="fl" style="gap:8px">${count?`<span class="day-count">${count}</span>`:''}${btn||''}</div></div>`;}
+// planned slots for today with a given tag, and due/overdue tasks with that tag that aren't planned today
+function dayTasks(tag){
+  const today=localDateStr(new Date()),now=Date.now();
+  const slots=(S.weekPlan||[]).filter(e=>e.date===today&&!String(e.key).startsWith('h:')).map(e=>({e,x:planEntry(e)}))
+    .filter(o=>o.x&&o.x.tag===tag).sort((a,b)=>a.e.start.localeCompare(b.e.start));
+  const planned=new Set(slots.map(o=>o.e.key));
+  const due=allDueTasks().filter(x=>x.due<=today&&!planned.has(x.key)).filter(x=>{const t=planTaskByKey(x.key);return t&&t.tag===tag;});
+  const rows=slots.map(o=>{const late=!o.x.done&&planEnd(o.e)<=now;return dayRow({cls:o.x.done?'done':late?'late':'',tick:dayTick(o.x.done,o.x.done?'':`homePlanTick('plan','${o.e.id}')`),time:o.e.start,title:o.x.text,sub:(o.x.source||'')+(late?' · missed, move it on the planner':'')});});
+  const dueRows=due.map(x=>dayRow({cls:x.due<today?'late':'',tick:dayTick(false,`homePlanTick('due','${uiEsc(x.key)}')`),title:x.text,sub:(x.due<today?'Overdue since '+niceDay(x.due):'Due today')+' · '+(x.source||'')}));
+  return {slots,due,rows,dueRows,open:slots.filter(o=>!o.x.done).length+due.length};
+}
+// The day as one timeline. Grooming routines are blocks in their part of the day (placed by the
+// routine's reminder time, but shown by name, not a clock time). Untimed things for today (bills going
+// out, golf / mobility days, any-time grooming) sit in an "Any time today" block after the morning.
+var _tlOpen={},_tlDefault={};
+// grooming tick on Home, exactly as on the Grooming page
+function homeGroomTick(id,ti){
+  const t=(S.recurringTasks||[]).find(x=>String(x.id)===String(id));if(!t)return;
+  const today=localDateStr(new Date());
+  if(t.checklist&&t.checklist.length){const all=groomIsDone(t,today,ti);t.checklist.forEach((_,i)=>groomSetDone(t,groomDoneKey(today,ti,i),!all));}
+  else groomSetDone(t,groomDoneKey(today,ti),!groomIsDone(t,today,ti));
+  saveState();renderDayTimeline();
+}
+function tlToggle(k){const cur=_tlOpen[k]!=null?_tlOpen[k]:_tlDefault[k];_tlOpen[k]=!cur;renderDayTimeline();}
+function renderDayTimeline(){
+  const el=document.getElementById('day-timeline');if(!el)return;
+  const now=new Date(),today=localDateStr(now),nowHM=now.toTimeString().slice(0,5),nowMs=now.getTime(),items=[];
+  const kind=k=>`<span class="tl-kind">${k}</span>`;
+  // meetings
+  if(_homeCal.state==='ok')(_homeCal.events||[]).filter(e=>e.start&&eventCoversDay(e,today)).forEach(e=>{
+    const t=eventTimeLabel(e,today),end=((e.end&&e.end.dateTime)||'').slice(11,16),allDay=e.isAllDay||!t||t.startsWith('→');
+    const past=!allDay&&((e.end&&e.end.dateTime)||'').slice(0,10)===today&&end<=nowHM;
+    items.push({k:allDay?'00:00':t,when:allDay?'All day':t,cls:past?'done':'',html:dayRow({cls:past?'past':'',title:e.subject||'(No title)',sub:(!allDay&&end?'until '+end:'')+(e.location&&e.location.displayName?(end?' · ':'')+e.location.displayName:''),after:kind('Meeting')})});
+  });
+  // planned tasks and sessions
+  (S.weekPlan||[]).filter(e=>e.date===today).map(e=>({e,x:planEntry(e)})).filter(o=>o.x).forEach(o=>{
+    const late=!o.x.done&&planEnd(o.e)<=nowMs,sess=String(o.e.key).startsWith('h:');
+    items.push({k:o.e.start,when:o.e.start,cls:o.x.done?'done':late?'late':'',html:dayRow({cls:o.x.done?'done':late?'late':'',
+      tick:dayTick(o.x.done,o.x.done?'':`homePlanTick('plan','${o.e.id}')`,o.x.done?'Done':'Mark '+o.x.text+' done'),
+      title:o.x.text,sub:(o.x.source||'')+' · '+planLenLabel(o.e.mins)+(late?' · missed':''),after:kind(sess?'Workout':o.x.tag==='work'?'Work':'Personal')})});
+  });
+  // grooming blocks + any-time block
+  let di={};try{di=groomDayItems(S.recurringTasks||[],today);}catch(e){}
+  const groomRows=list=>list.map(x=>{const t=x.task,on=groomIsDone(t,today,x.ti);return dayRow({cls:on?'done':'',tick:dayTick(on,`homeGroomTick('${uiEsc(String(t.id))}',${x.ti})`,on?'Untick':'Mark done'),title:t.short||t.text});});
+  const block=(key,label,sortAt,rows,doneN,total,extra)=>{
+    if(!rows.length)return;
+    const all=doneN===total&&total>0;_tlDefault[key]=!all;const open=_tlOpen[key]!=null?_tlOpen[key]:!all;
+    items.push({k:sortAt,when:label,blk:true,cls:all?'done block':'block',html:`<div class="tl-blk-head" onclick="tlToggle('${key}')" role="button" tabindex="0" aria-expanded="${open}"><b>${uiEsc(extra||label)}</b>${total?`<span class="day-count">${doneN}/${total}</span>`:''}${all?'<span class="day-sub" style="margin:0">all done</span>':''}<span style="margin-left:auto;color:var(--text3)">${open?'▾':'▸'}</span></div>${open?`<div class="tl-blk-rows">${rows.join('')}</div>`:''}`});
+  };
+  const count=list=>({n:list.length,d:list.filter(x=>groomIsDone(x.task,today,x.ti)).length});
+  (typeof GROOM_PLAN!=='undefined'?GROOM_PLAN.reminders:[]).forEach(r=>{const l=di[r.key]||[];if(!l.length)return;const c=count(l);block('g-'+r.key,r.label,r.time,groomRows(l),c.d,c.n,r.label+' routine');});
+  // any time today: grooming without a time, bills going out, golf / mobility planned days
+  {
+    const rows=[],anyG=di.any||[];let dn=0,tot=0;
+    if(anyG.length){const c=count(anyG);dn+=c.d;tot+=c.n;rows.push(...groomRows(anyG));}
+    const key=mkKey(now.getFullYear(),now.getMonth()+1),last=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+    (S.bills||[]).filter(b=>b.active&&Math.min(b.due,last)===now.getDate()).forEach(b=>{const paid=isBillPaid(b,key);tot++;if(paid)dn++;
+      rows.push(dayRow({cls:paid?'done':'',tick:dayTick(paid,`toggleBillPaid(${b.id},'${key}');renderHome()`,paid?'Mark not paid':'Mark paid'),title:b.name+' · '+euro(b.amount),sub:paid?'Ticked paid':'Bill goes out today',after:kind('Bill')}));});
+    const dow=now.getDay(),plan=S.trainingPlan||{},onPlan=new Set((S.weekPlan||[]).filter(e=>e.date===today).map(e=>e.key));
+    [['golf','Golf session',(S.golfSessions||[]).some(x=>x.date===today)],['mobility','Mobility session',(S.mobilityLog||[]).some(x=>x.date===today)]].forEach(([k,t,done])=>{
+      if(!(plan[k]||[]).includes(dow)||onPlan.has('h:'+k))return;tot++;if(done)dn++;
+      rows.push(dayRow({cls:done?'done':'',go:k,tick:dayTick(done,'',done?'Done':'Open to log'),title:t,sub:done?'Logged today':'Planned day · tap to start and log it',after:kind('Workout')}));});
+    (S.gymLog||[]).filter(l=>l.date===today&&!onPlan.has('h:gym:'+l.sid)).forEach(l=>{tot++;dn++;rows.push(dayRow({cls:'done',tick:dayTick(true,''),title:l.name,sub:'Gym · logged',after:kind('Workout')}));});
+    // placed straight after the morning routine
+    const morning=(typeof GROOM_PLAN!=='undefined'?GROOM_PLAN.reminders:[]).find(r=>r.key==='morning');
+    block('any','Any time',(morning?morning.time:'07:00')+'~',rows,dn,tot,'Any time today');
+  }
+  items.sort((a,b)=>a.k.localeCompare(b.k));
+  // "now" line before the first thing still to come
+  let h='',nowPlaced=false;
+  items.forEach(it=>{
+    if(!nowPlaced&&!it.blk&&it.k!=='00:00'&&it.k>nowHM){h+=`<div class="tl-now" aria-label="Now ${nowHM}"><span>${nowHM}</span><i></i><span></span></div>`;nowPlaced=true;}
+    h+=`<div class="tl-item ${it.cls||''}"><div class="tl-when${it.blk?' blk':''}">${uiEsc(it.when)}</div><div class="tl-rail"><span class="tl-dot"></span></div><div class="tl-body">${it.html}</div></div>`;
+  });
+  if(items.length&&!nowPlaced)h+=`<div class="tl-now" aria-label="Now ${nowHM}"><span>${nowHM}</span><i></i><span></span></div>`;
+  const left=items.filter(i=>!/done/.test(i.cls||'')).length;
+  const cal=_homeCal.state==='out'?`<div class="day-sub" style="margin-top:8px">Meetings show here once you sign in on the <a onclick="navById('calendar')" style="cursor:pointer">Calendar page</a>.</div>`:_homeCal.state==='err'?'<div class="day-sub" style="margin-top:8px">Couldn\'t load today\'s meetings.</div>':'';
+  el.innerHTML=dayHead('Today',left?left+' to go':'',`<button class="btn day-act" onclick="navById('planner')">Planner</button>`)+
+    (items.length?`<div class="tl">${h}</div>`:`<div class="day-empty">Nothing scheduled today. Put tasks and workouts on the <a onclick="navById('planner')" style="cursor:pointer">Week planner</a>.</div>`)+cal;
+}
+// Tasks due today or overdue that aren't on today's timeline (work and personal together)
+function renderDayDue(){
+  const el=document.getElementById('day-due');if(!el)return;
+  const today=localDateStr(new Date()),planned=new Set((S.weekPlan||[]).filter(e=>e.date===today).map(e=>e.key));
+  const due=allDueTasks().filter(x=>x.due<=today&&!planned.has(x.key));
+  el.innerHTML=dayHead('Due or overdue',due.length?String(due.length):'')+(due.length?due.map(x=>{const t=planTaskByKey(x.key);
+    return dayRow({cls:x.due<today?'late':'',tick:dayTick(false,`homePlanTick('due','${uiEsc(x.key)}')`),title:x.text,sub:(x.due<today?'Overdue since '+niceDay(x.due):'Due today')+' · '+(x.source||''),after:`<span class="tl-kind">${t&&t.tag==='personal'?'Personal':'Work'}</span>`});}).join('')
+    :'<div class="day-empty">Nothing due or overdue.</div>');
+}
+// Date nights, birthdays, anniversaries and renewals in the next week (and renewals already overdue)
+function renderDaySoon(){
+  const el=document.getElementById('day-soon');if(!el)return;
+  const today=localDateStr(new Date()),soon=[];
+  (S.plannedDates||[]).filter(x=>x.date>=today).forEach(x=>{const n=dayDiff(today,x.date);if(n<=7){const idea=(S.dateIdeas||[]).find(i=>i.id===x.ideaId);soon.push({date:x.date,n,title:(idea?idea.name:'Date night'),sub:x.toldHer?'Date night · she knows':'Date night · she does not know yet',go:'dates'});}});
+  try{lifeReminderEvents(today).forEach(e=>{const n=dayDiff(today,e.date);if(n>=0&&n<=7)soon.push({date:e.date,n,title:e.title+(e.what==='due'?' due':''),sub:[e.what!=='due'?e.what:'',e.extra].filter(Boolean).join(' · '),go:e.page,adminId:e.page==='admin'?+String(e.key).slice(1):null});});}catch(e){}
+  (S.lifeAdmin||[]).filter(it=>it.due&&it.due<today).forEach(it=>soon.push({date:it.due,n:dayDiff(today,it.due),title:it.name+' overdue',sub:it.cost?euro(it.cost):'',go:'admin',adminId:it.id}));
+  soon.sort((a,b)=>a.date.localeCompare(b.date));
+  el.innerHTML=dayHead('Coming up',soon.length?String(soon.length):'')+(soon.length?soon.map(x=>dayRow({cls:x.n<0?'late':'',go:x.adminId!=null?null:x.go,time:x.n<0?'Late':x.n===0?'Today':x.n===1?'Tmrw':shortDay(x.date),title:x.title,sub:x.sub,
+    after:x.adminId!=null?`<button class="btn day-act" onclick="event.stopPropagation();openAdminDone(${x.adminId})">Done</button>`:''})).join('')
+    :'<div class="day-empty">Nothing in the next week.</div>');
+}
+function renderDayImportant(){
+  const el=document.getElementById('day-important');if(!el)return;
+  const today=localDateStr(new Date()),list=importantItems();
+  el.innerHTML=dayHead('Important',list.length?String(list.length):'',`<button class="btn day-act" onclick="openModal('important')">+ Add</button>`)+
+    (list.length?list.map(i=>{const d=itemDue(i),late=!!d&&d<today;
+      return dayRow({cls:late?'late':'',tick:dayTick(false,`completeImportant(${i.ref?'null':i.id},${i.ref?`'${uiEsc(i.ref)}'`:'null'});renderHome()`),title:i.text,sub:(d?(late?'Overdue · ':d===today?'Due today · ':'Due ')+(d===today||late?niceDay(d):niceDay(d))+' · ':'')+(i.source||'')});}).join('')
+      :'<div class="day-empty">Nothing pinned. Star a task on Projects or add one here.</div>');
+}
+function renderDayView(){renderDayTimeline();renderDayDue();renderDaySoon();renderDayImportant();}
+
 // ── BILLS STILL DUE THIS MONTH ──
 // Active bills for month key whose due day hasn't passed yet (today counts) and that aren't ticked paid
 // for that month. A due day past the month's end (e.g. 31 in November) falls on its last day.
@@ -7905,9 +8076,7 @@ window.nav = function(id, el){
   document.querySelectorAll('.bn-item').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
   closeFab();
   if(!el&&isHealthId(id))document.querySelector('.ni[onclick*="\'health\'"]')?.classList.add('active');
-  const ht=document.getElementById('health-tabs');
-  document.body.classList.toggle('on-health',isHealthId(id));
-  if(ht){ht.hidden=!isHealthId(id);ht.querySelectorAll('[data-h]').forEach(b=>{b.classList.toggle('active',b.dataset.h===id);b.setAttribute('aria-selected',b.dataset.h===id);});}
+  renderAreaNav(id);
   document.body.classList.toggle('on-golf',id==='golf');
   document.body.classList.toggle('on-mobility',id==='mobility');
   const handlers={home:renderHome,notes:renderNotes,important:renderImportant,budget:renderBudget,
@@ -7918,6 +8087,25 @@ window.nav = function(id, el){
   if(id==='golf'||id==='mobility')renderTrainingPlan(id);
 };
 
+// ── AREAS (top bar / bottom bar) ──
+function areaDefs(){return {
+  work:{label:'Work',tabs:[['planner','Planner'],['projects','Projects'],['important','Important'],['time','Time'],['notes','Notes']]},
+  money:{label:'Money',tabs:[['budget','Budget'],['bills','Bills'],['savings','Savings']]},
+  health:{label:'Health',tabs:[['health','Overview'],['gym','Gym'],['golf','Golf'],['mobility','Mobility'],['weight','Weight'],['grooming','Grooming']]},
+  life:{label:'Life',tabs:[['people','People'],['admin','Life admin'],['dates','Dates'],['wishlist','Wishlist'],['shopping','Shopping'],['calendar','Calendar']]},
+};}
+function areaOf(id){const A=areaDefs();for(const k in A)if(A[k].tabs.some(t=>t[0]===id))return k;return id==='home'?'home':'';}
+// Tapping an area always opens its first tab
+function navArea(a){const A=areaDefs();navById(a==='home'||!A[a]?'home':A[a].tabs[0][0]);}
+function renderAreaNav(id){
+  const a=areaOf(id),A=areaDefs(),def=A[a];
+  document.querySelectorAll('.tn-area,.bn-item').forEach(b=>{const on=b.dataset.area===a;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  document.body.classList.toggle('on-area',!!def);
+  const el=document.getElementById('area-tabs');if(!el)return;
+  if(!def){el.hidden=true;el.innerHTML='';return;}
+  el.hidden=false;el.setAttribute('aria-label',def.label);
+  el.innerHTML=def.tabs.map(([pid,label])=>`<button class="wkb${pid===id?' active':''}" role="tab" aria-selected="${pid===id}" onclick="navById('${pid}')">${label}</button>`).join('');
+}
 function navById(id){
   const el=[...document.querySelectorAll('.ni')].find(e=>(e.getAttribute('onclick')||'').includes(`'${id}'`));
   nav(id,el);
