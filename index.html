@@ -1586,6 +1586,7 @@
       <div id="calendar-week" style="display:grid;grid-template-columns:repeat(7,minmax(96px,1fr));gap:6px;overflow-x:auto"></div>
       <div id="calendar-month" style="display:none;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px"></div>
       <div id="calendar-agenda-list" style="display:none"></div>
+      <div style="font-size:11.5px;color:var(--text2);margin-top:8px;line-height:1.5" id="calendar-source"></div>
       <div style="font-size:11px;color:var(--text3);margin-top:8px" id="calendar-hint">Tap + on a day to add an event. Tap ✕ on an event to remove it from Outlook.</div>
     </div>
   </div>
@@ -4589,14 +4590,57 @@ async function outlookSignIn(){
   await getToken(); // redirects to Microsoft; page reloads on return
 }
 
+// Every calendar in the signed-in account (main, Family, extra calendars…), except Outlook's automatic
+// "Birthdays" calendar (People in Harvey covers birthdays). Remembered for 30 minutes.
+var _calList=null,_calListAt=0,_calAccount=null;
+async function outlookCalendars(token){
+  if(_calList&&Date.now()-_calListAt<30*60000)return _calList;
+  try{
+    const r=await fetch('https://graph.microsoft.com/v1.0/me/calendars?$select=id,name,isDefaultCalendar&$top=50',{headers:{'Authorization':'Bearer '+token}});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    _calList=(j.value||[]).filter(c=>!/^birthdays?$/i.test((c.name||'').trim()));_calListAt=Date.now();
+  }catch(e){_calList=null;}
+  return _calList;
+}
+async function outlookAccount(token){
+  if(_calAccount)return _calAccount;
+  try{const r=await fetch('https://graph.microsoft.com/v1.0/me?$select=displayName,mail,userPrincipalName',{headers:{'Authorization':'Bearer '+token}});
+    if(r.ok){const j=await r.json();_calAccount=j.mail||j.userPrincipalName||j.displayName||'';}}catch(e){}
+  return _calAccount;
+}
 async function fetchOutlookEvents(start,end,token){
   const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const url=`https://graph.microsoft.com/v1.0/me/calendarView?startDateTime=${encodeURIComponent(start.toISOString())}&endDateTime=${encodeURIComponent(end.toISOString())}&$orderby=start/dateTime&$top=150`;
-  const res=await fetch(url,{headers:{'Authorization':'Bearer '+token,'Prefer':`outlook.timezone="${tz}"`}});
-  if(!res.ok)throw new Error('HTTP '+res.status);
-  const data=await res.json();
-  const list=data.value||[];list.forEach(e=>{_calById[e.id]=e;}); // remembered so an event can be opened for editing
+  const q=`startDateTime=${encodeURIComponent(start.toISOString())}&endDateTime=${encodeURIComponent(end.toISOString())}&$orderby=start/dateTime&$top=150`;
+  const headers={'Authorization':'Bearer '+token,'Prefer':`outlook.timezone="${tz}"`};
+  const cals=await outlookCalendars(token);
+  let list=[];
+  if(cals&&cals.length){
+    const parts=await Promise.all(cals.map(async c=>{
+      const res=await fetch(`https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(c.id)}/calendarView?${q}`,{headers});
+      if(!res.ok){if(c.isDefaultCalendar)throw new Error('HTTP '+res.status);return [];} // a broken extra calendar shouldn't hide the rest
+      const d=await res.json();
+      return (d.value||[]).map(e=>Object.assign(e,{_cal:c.name||'',_calMain:!!c.isDefaultCalendar}));
+    }));
+    const seen=new Set();
+    list=parts.flat().filter(e=>!seen.has(e.id)&&seen.add(e.id));
+  }else{
+    // couldn't list calendars: fall back to the main calendar, as before
+    const res=await fetch(`https://graph.microsoft.com/v1.0/me/calendarView?${q}`,{headers});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=await res.json();list=data.value||[];
+  }
+  list.sort((a,b)=>((a.start&&a.start.dateTime)||'').localeCompare((b.start&&b.start.dateTime)||''));
+  list.forEach(e=>{_calById[e.id]=e;}); // remembered so an event can be opened for editing
   return list;
+}
+// Calendar page: which account and calendars are being read
+async function renderCalendarSource(token){
+  const el=document.getElementById('calendar-source');if(!el)return;
+  const [acct,cals]=await Promise.all([outlookAccount(token),outlookCalendars(token)]);
+  el.innerHTML=(acct?'Connected to <strong>'+uiEsc(acct)+'</strong>':'Connected to Outlook')+
+    (cals&&cals.length?' · reading '+cals.length+' calendar'+(cals.length===1?'':'s')+': '+cals.map(c=>uiEsc(c.name)+(c.isDefaultCalendar?' (main)':'')).join(', '):'')+
+    '. Events saved to a different account (for example a Gmail calendar added to the Outlook app) won\'t show here.';
 }
 
 // Outlook times arrive in local time (see the Prefer header in fetchOutlookEvents), as
@@ -4628,7 +4672,7 @@ function eventTimeLabel(e,ds){
 function eventChip(e,ds){
   const t=ds?eventTimeLabel(e,ds):'';
   const label=(e.isAllDay?'📌 ':'')+(t?`<span style="color:var(--text3);font-variant-numeric:tabular-nums">${t}</span> `:'')+uiEsc(e.subject||'(No title)');
-  return `<div style="font-size:11px;padding:3px 5px;background:var(--bg);border-radius:5px;margin-bottom:3px;display:flex;justify-content:space-between;gap:4px" title="${uiEsc(e.subject||'')}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" onclick="editOutlookEvent('${uiEsc(e.id)}')" title="Edit">${label}</span><button class="btn-icon" style="font-size:10px;padding:0" onclick="deleteOutlookEvent('${uiEsc(e.id)}')">✕</button></div>`;
+  return `<div style="font-size:11px;padding:3px 5px;background:var(--bg);border-radius:5px;margin-bottom:3px;display:flex;justify-content:space-between;gap:4px" title="${uiEsc((e.subject||'')+(e._cal&&!e._calMain?' · '+e._cal+' calendar':''))}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" onclick="editOutlookEvent('${uiEsc(e.id)}')" title="Edit">${label}</span><button class="btn-icon" style="font-size:10px;padding:0" onclick="deleteOutlookEvent('${uiEsc(e.id)}')">✕</button></div>`;
 }
 
 async function renderOutlookPage(){
@@ -4642,6 +4686,7 @@ async function renderOutlookPage(){
   }
   if(signedOut)signedOut.style.display='none';
   if(content)content.style.display='';
+  renderCalendarSource(token);
   updateOutlookViewButtons();
   document.getElementById('calendar-week').style.display=_outlookView==='week'?'grid':'none';
   document.getElementById('calendar-month').style.display=_outlookView==='month'?'grid':'none';
