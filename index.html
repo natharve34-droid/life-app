@@ -342,6 +342,19 @@
   .btn,.wkb,.tag{border-radius:3px;}
   .btn.btnp{font-weight:600;}
   a{text-decoration:underline;text-underline-offset:2px;}
+  /* Calendar page */
+  @media(min-width:721px){#page-calendar{max-width:1480px;}}
+  .cal-week{grid-template-columns:repeat(7,minmax(140px,1fr));overflow-x:auto;}
+  @media(max-width:900px){.cal-week{grid-template-columns:minmax(0,1fr);overflow-x:visible;}.cal-week .cal-day{min-height:0!important;}}
+  .cal-ev{display:flex;align-items:flex-start;gap:4px;font-size:11.5px;padding:5px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;margin-bottom:4px;}
+  .cal-ev[draggable="true"]{cursor:grab;}
+  .cal-ev.ro{background:transparent;border-style:dashed;}
+  .cal-ev-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;text-align:left;background:none;border:none;padding:0;font:inherit;color:inherit;cursor:pointer;}
+  .cal-ev-time{font-family:var(--font-mono);font-size:10.5px;color:var(--text3);}
+  .cal-ev-title{line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+  .cal-ev-lock{font-size:10px;color:var(--text3);}
+  .cal-ev-x{flex:none;padding:0!important;}
+  .cal-day.cal-over{outline:2px dashed var(--blue);outline-offset:-2px;}
   /* Home: the day view */
   .day-sec{margin-bottom:16px;}
   .day-grid .home-side{position:sticky;top:16px;}
@@ -1583,7 +1596,7 @@
           <button class="btn" style="font-size:12px;padding:5px 9px" onclick="outlookNav(0)">Today</button>
         </div>
       </div>
-      <div id="calendar-week" style="display:grid;grid-template-columns:repeat(7,minmax(96px,1fr));gap:6px;overflow-x:auto"></div>
+      <div id="calendar-week" class="cal-week" style="display:grid;gap:6px"></div>
       <div id="calendar-month" style="display:none;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px"></div>
       <div id="calendar-agenda-list" style="display:none"></div>
       <div style="font-size:11.5px;color:var(--text2);margin-top:8px;line-height:1.5" id="calendar-source"></div>
@@ -1750,6 +1763,9 @@ const DEFAULT_STATE = {
   people:[],          // People: {id,name,birthday?,anniversary?,gifts:[{id,text}],giftBudget?,touchWeeks?,lastCaughtUp?,created}
   lifeAdmin:[],       // Life admin: {id,name,due?,cost?,repeatMonths,lastDone?,prevDue?,inBills?,history?:[dates]}
   lifeAdminSeeded:false, // the starter suggestions were added once (deletable)
+  calHidden:[],       // Outlook calendar ids not shown in Harvey (Calendar page › Calendars)
+  calHiddenEvents:[], // Outlook events hidden in Harvey only: {k:'id:…'|'series:…', subject, when}
+  homeHideMeetings:false, // Home timeline: leave Outlook meetings out
   shopping:[],        // Shopping list: {id,text,done,added}
   shopRegulars:[],    // Shopping "regulars" you re-add in one tap: {id,text}
   quickThoughts:[],   // Notes › Quick thoughts: {id,text,created} (created = ms timestamp)
@@ -1780,7 +1796,7 @@ const SYNC_KEYS=['bills','pockets','monthlyData','savings','projects','wishlist'
   'foodDiary','foodLibrary','nutritionGoals',
   'dateIdeas','plannedDates','datesWishlistMigrated','datesPromptEnabled','recurringTasks','importantPriority','importantOrder',
   'golfSessions','golfPicks','mobilityLog','groomBought',
-  'timePrompt','trainingPlan','importantDone','weekPlan','gymSessions','gymLog','quickThoughts','people','lifeAdmin','lifeAdminSeeded','shopping','shopRegulars'];
+  'timePrompt','trainingPlan','importantDone','weekPlan','gymSessions','gymLog','quickThoughts','people','lifeAdmin','lifeAdminSeeded','shopping','shopRegulars','calHidden','calHiddenEvents','homeHideMeetings'];
 
 const OD={
   clientId:'e3d165ec-893f-4454-9293-b4e6f588b87e',
@@ -4596,10 +4612,12 @@ var _calList=null,_calListAt=0,_calAccount=null;
 async function outlookCalendars(token){
   if(_calList&&Date.now()-_calListAt<30*60000)return _calList;
   try{
-    const r=await fetch('https://graph.microsoft.com/v1.0/me/calendars?$select=id,name,isDefaultCalendar&$top=50',{headers:{'Authorization':'Bearer '+token}});
+    const r=await fetch('https://graph.microsoft.com/v1.0/me/calendars?$select=id,name,isDefaultCalendar,canEdit,owner&$top=50',{headers:{'Authorization':'Bearer '+token}});
     if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();
-    _calList=(j.value||[]).filter(c=>!/^birthdays?$/i.test((c.name||'').trim()));_calListAt=Date.now();
+    // main calendar first, then the others you can edit, then read-only ones (duplicates keep the editable copy)
+    _calList=(j.value||[]).filter(c=>!/^birthdays?$/i.test((c.name||'').trim()))
+      .sort((a,b)=>(b.isDefaultCalendar?1:0)-(a.isDefaultCalendar?1:0)||(b.canEdit!==false?1:0)-(a.canEdit!==false?1:0));_calListAt=Date.now();
   }catch(e){_calList=null;}
   return _calList;
 }
@@ -4613,23 +4631,30 @@ async function fetchOutlookEvents(start,end,token){
   const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const q=`startDateTime=${encodeURIComponent(start.toISOString())}&endDateTime=${encodeURIComponent(end.toISOString())}&$orderby=start/dateTime&$top=150`;
   const headers={'Authorization':'Bearer '+token,'Prefer':`outlook.timezone="${tz}"`};
-  const cals=await outlookCalendars(token);
+  const allCals=await outlookCalendars(token);
+  const hidden=new Set(S.calHidden||[]);
+  const cals=allCals?allCals.filter(c=>!hidden.has(c.id)):null;
   let list=[];
+  if(allCals&&!cals.length)return []; // every calendar switched off
   if(cals&&cals.length){
     const parts=await Promise.all(cals.map(async c=>{
       const res=await fetch(`https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(c.id)}/calendarView?${q}`,{headers});
       if(!res.ok){if(c.isDefaultCalendar)throw new Error('HTTP '+res.status);return [];} // a broken extra calendar shouldn't hide the rest
       const d=await res.json();
-      return (d.value||[]).map(e=>Object.assign(e,{_cal:c.name||'',_calMain:!!c.isDefaultCalendar}));
+      return (d.value||[]).map(e=>Object.assign(e,{_cal:c.name||'',_calId:c.id,_calMain:!!c.isDefaultCalendar,_canEdit:c.canEdit!==false}));
     }));
+    // The same event can sit in two calendars (e.g. a read-only shared copy of your own calendar).
+    // Keep one: the first seen, which is the main / editable calendar thanks to the order above.
     const seen=new Set();
-    list=parts.flat().filter(e=>!seen.has(e.id)&&seen.add(e.id));
+    list=parts.flat().filter(e=>{const k=e.iCalUId?e.iCalUId+'|'+((e.start&&e.start.dateTime)||''):'id:'+e.id;if(seen.has(k)||seen.has('id:'+e.id))return false;seen.add(k);seen.add('id:'+e.id);return true;});
   }else{
     // couldn't list calendars: fall back to the main calendar, as before
     const res=await fetch(`https://graph.microsoft.com/v1.0/me/calendarView?${q}`,{headers});
     if(!res.ok)throw new Error('HTTP '+res.status);
     const data=await res.json();list=data.value||[];
   }
+  list.forEach(e=>{_calById[e.id]=e;});
+  list=list.filter(e=>!isEventHidden(e));
   list.sort((a,b)=>((a.start&&a.start.dateTime)||'').localeCompare((b.start&&b.start.dateTime)||''));
   list.forEach(e=>{_calById[e.id]=e;}); // remembered so an event can be opened for editing
   return list;
@@ -4638,9 +4663,87 @@ async function fetchOutlookEvents(start,end,token){
 async function renderCalendarSource(token){
   const el=document.getElementById('calendar-source');if(!el)return;
   const [acct,cals]=await Promise.all([outlookAccount(token),outlookCalendars(token)]);
-  el.innerHTML=(acct?'Connected to <strong>'+uiEsc(acct)+'</strong>':'Connected to Outlook')+
-    (cals&&cals.length?' · reading '+cals.length+' calendar'+(cals.length===1?'':'s')+': '+cals.map(c=>uiEsc(c.name)+(c.isDefaultCalendar?' (main)':'')).join(', '):'')+
-    '. Events saved to a different account (for example a Gmail calendar added to the Outlook app) won\'t show here.';
+  const hidden=new Set(S.calHidden||[]);
+  el.innerHTML=`<div>${acct?'Connected to <strong>'+uiEsc(acct)+'</strong>':'Connected to Outlook'}. Tap a calendar to show or hide it.</div>`+
+    (cals&&cals.length?`<div class="fl" style="gap:6px;flex-wrap:wrap;margin-top:6px">${cals.map(c=>{const on=!hidden.has(c.id),ro=c.canEdit===false;
+      return `<button class="wkb${on?' active':''}" aria-pressed="${on}" onclick="toggleCalHidden('${uiEsc(c.id)}')" title="${ro?'Read-only: Outlook won\'t let anyone change these events here':'You can add, change and remove events'}">${on?'✓ ':''}${uiEsc(c.name)}${c.isDefaultCalendar?' · main':''}${ro?' · read-only 🔒':''}</button>`;}).join('')}</div>`:'')+
+    hiddenEventsHTML()+`<div style="margin-top:6px;color:var(--text3)">Read-only events show with a 🔒 and can only be changed in the calendar they come from. New events are saved to your main calendar. Events in other accounts (for example a Gmail calendar added to the Outlook app) can't be shown.</div>`;
+}
+function toggleCalHidden(id){
+  if(!S.calHidden)S.calHidden=[];
+  const i=S.calHidden.indexOf(id);if(i>=0)S.calHidden.splice(i,1);else S.calHidden.push(id);
+  saveState();_homeCalAt=0;_planEvents={};refreshCalendarViews();
+}
+// ── Hiding Outlook events in Harvey (Outlook itself is never changed) ──
+function isEventHidden(e){
+  const h=S.calHiddenEvents||[];if(!h.length)return false;
+  return h.some(x=>x.k==='id:'+e.id||(e.seriesMasterId&&x.k==='series:'+e.seriesMasterId));
+}
+function hideEventButtons(e){
+  const series=!!e.seriesMasterId;
+  return `<div style="margin-top:12px;padding-top:10px;border-top:0.5px solid var(--border)"><div class="ps" style="margin-bottom:6px">Hide it in Harvey only. It stays in Outlook, and you can bring it back under the calendar on the Calendar page.</div>
+    <div class="fl" style="gap:6px;flex-wrap:wrap"><button class="btn" onclick="hideEventFromHarvey('${uiEsc(e.id)}',false)">Hide this event</button>${series?`<button class="btn" onclick="hideEventFromHarvey('${uiEsc(e.id)}',true)">Hide every repeat</button>`:''}</div></div>`;
+}
+function hideEventFromHarvey(id,series){
+  const e=_calById[id];if(!e)return;
+  if(!S.calHiddenEvents)S.calHiddenEvents=[];
+  const k=series&&e.seriesMasterId?'series:'+e.seriesMasterId:'id:'+e.id;
+  if(!S.calHiddenEvents.some(x=>x.k===k))S.calHiddenEvents.push({k,subject:e.subject||'(No title)',when:series?'every repeat':((e.start&&e.start.dateTime)||'').slice(0,16).replace('T',' ')});
+  saveState();
+  if(document.getElementById('modal').style.display==='flex')closeModal();
+  alertToast('Hidden in Harvey: '+(e.subject||'event')+(series?' (every repeat)':'')+'.');
+  _homeCalAt=0;_planEvents={};
+  // drop it from what's already loaded so it disappears straight away
+  if(_homeCal&&_homeCal.events)_homeCal.events=_homeCal.events.filter(x=>!isEventHidden(x));
+  renderDayTimeline();refreshCalendarViews();
+}
+function unhideEvent(k){S.calHiddenEvents=(S.calHiddenEvents||[]).filter(x=>x.k!==k);saveState();_homeCalAt=0;_planEvents={};refreshCalendarViews();homeFetchToday(true);}
+function hiddenEventsHTML(){
+  const h=S.calHiddenEvents||[];if(!h.length)return '';
+  return `<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--text2)">Hidden in Harvey (${h.length})</summary>${h.map(x=>`<div class="pi"><div style="min-width:0"><span class="pn">${uiEsc(x.subject)}</span><div style="font-size:11px;color:var(--text3)">${uiEsc(x.when)}</div></div><button class="btn" style="font-size:11.5px;padding:3px 10px;min-height:0" onclick="unhideEvent('${uiEsc(x.k)}')">Show again</button></div>`).join('')}</details>`;
+}
+function eventEditable(e){return !!e&&e._canEdit!==false;}
+// Details of an event you can't change (it's in a read-only calendar)
+function showReadOnlyEvent(id){
+  const e=_calById[id];if(!e)return;
+  const day=(e.start&&e.start.dateTime||'').slice(0,10),t=e.isAllDay?'All day':(e.start.dateTime||'').slice(11,16)+'–'+((e.end&&e.end.dateTime)||'').slice(11,16);
+  S.activeModal={type:'roEvent'};
+  document.getElementById('modal-title').textContent=e.subject||'(No title)';
+  document.getElementById('modal-body').innerHTML=`<div class="pi"><span class="pn">When</span><span>${uiEsc(niceDay(day)+' · '+t)}</span></div>
+    ${e.location&&e.location.displayName?`<div class="pi"><span class="pn">Where</span><span>${uiEsc(e.location.displayName)}</span></div>`:''}
+    <div class="pi"><span class="pn">Calendar</span><span>${uiEsc(e._cal||'')} 🔒</span></div>
+    <p class="ps" style="margin-top:10px">This event is in <strong>${uiEsc(e._cal||'a read-only calendar')}</strong>, which is read-only: Outlook doesn't let Harvey (or the Outlook app) move, change or delete it. Change it where it comes from (whoever shares the calendar, or the app that publishes it), or hide this calendar if you don't need it here.</p>
+    ${e._calId?`<button class="btn" style="margin-top:6px" onclick="closeModal();toggleCalHidden('${uiEsc(e._calId)}')">Hide the ${uiEsc(e._cal||'')} calendar</button>`:''}${hideEventButtons(e)}`;
+  document.querySelector('#modal .fl-end .btnp').style.display='none';
+  document.getElementById('modal').style.display='flex';
+}
+// Move an event to another day, keeping its time and length (drag on the Calendar page)
+async function moveOutlookEvent(id,toDay){
+  const e=_calById[id];if(!e||!toDay)return;
+  if(!eventEditable(e)){showReadOnlyEvent(id);return;}
+  const from=((e.start&&e.start.dateTime)||'').slice(0,10);if(!from||from===toDay)return;
+  const delta=dayDiff(from,toDay);
+  const shift=dt=>{const d=new Date(dt.slice(0,10)+'T12:00:00');d.setDate(d.getDate()+delta);return localDateStr(d)+'T'+(dt.slice(11,19)||'00:00:00');};
+  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const token=await getTokenSilent();if(!token){alert('Sign in on the Calendar page first.');return;}
+  let fail=null;
+  try{
+    const res=await fetch('https://graph.microsoft.com/v1.0/me/events/'+encodeURIComponent(id),{method:'PATCH',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({start:{dateTime:shift(e.start.dateTime),timeZone:tz},end:{dateTime:shift(e.end.dateTime),timeZone:tz}})});
+    if(!res.ok)fail=await graphError(res);
+  }catch(err){fail=(err&&err.message)||'Network error';}
+  if(fail)alert("Couldn't move the event in Outlook: "+fail+'. Nothing was changed.');
+  else alertToast('Moved "'+(e.subject||'event')+'" to '+niceDay(toDay)+'.');
+  _homeCalAt=0;refreshCalendarViews();
+}
+var _calDragWired=false;
+function wireCalendarDrag(){
+  if(_calDragWired)return;const root=document.getElementById('calendar-content');if(!root)return;_calDragWired=true;
+  root.addEventListener('dragstart',ev=>{const t=ev.target.closest('[data-ev]');if(!t)return;try{ev.dataTransfer.setData('text/plain','ev:'+t.dataset.ev);ev.dataTransfer.effectAllowed='move';}catch(e){}});
+  root.addEventListener('dragover',ev=>{const c=ev.target.closest('[data-day]');if(!c)return;ev.preventDefault();root.querySelectorAll('.cal-over').forEach(x=>{if(x!==c)x.classList.remove('cal-over');});c.classList.add('cal-over');});
+  root.addEventListener('dragleave',ev=>{const c=ev.target.closest('[data-day]');if(c&&!c.contains(ev.relatedTarget))c.classList.remove('cal-over');});
+  root.addEventListener('drop',ev=>{const c=ev.target.closest('[data-day]');if(!c)return;ev.preventDefault();c.classList.remove('cal-over');
+    const v=(ev.dataTransfer&&ev.dataTransfer.getData('text/plain'))||'';if(v.startsWith('ev:'))moveOutlookEvent(v.slice(3),c.dataset.day);});
 }
 
 // Outlook times arrive in local time (see the Prefer header in fetchOutlookEvents), as
@@ -4670,9 +4773,11 @@ function eventTimeLabel(e,ds){
   return '';
 }
 function eventChip(e,ds){
-  const t=ds?eventTimeLabel(e,ds):'';
-  const label=(e.isAllDay?'📌 ':'')+(t?`<span style="color:var(--text3);font-variant-numeric:tabular-nums">${t}</span> `:'')+uiEsc(e.subject||'(No title)');
-  return `<div style="font-size:11px;padding:3px 5px;background:var(--bg);border-radius:5px;margin-bottom:3px;display:flex;justify-content:space-between;gap:4px" title="${uiEsc((e.subject||'')+(e._cal&&!e._calMain?' · '+e._cal+' calendar':''))}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" onclick="editOutlookEvent('${uiEsc(e.id)}')" title="Edit">${label}</span><button class="btn-icon" style="font-size:10px;padding:0" onclick="deleteOutlookEvent('${uiEsc(e.id)}')">✕</button></div>`;
+  const t=ds?eventTimeLabel(e,ds):'',ro=!eventEditable(e),id=uiEsc(e.id);
+  const tip=(e.subject||'')+(e._cal?' · '+e._cal+' calendar':'')+(ro?' (read-only)':' · drag to another day to move');
+  return `<div class="cal-ev${ro?' ro':''}"${ro?'':` draggable="true" data-ev="${id}"`} title="${uiEsc(tip)}">
+    <button class="cal-ev-main" onclick="${ro?`showReadOnlyEvent('${id}')`:`editOutlookEvent('${id}')`}" aria-label="${uiEsc((ro?'View ':'Edit ')+(e.subject||'event'))}">${e.isAllDay||t?`<span class="cal-ev-time">${e.isAllDay?'All day':uiEsc(t)}</span>`:''}<span class="cal-ev-title">${uiEsc(e.subject||'(No title)')}</span>${ro?`<span class="cal-ev-lock">🔒 ${uiEsc(e._cal||'read-only')}</span>`:''}</button>
+    ${ro?'':`<button class="btn-icon cal-ev-x" onclick="deleteOutlookEvent('${id}')" title="Remove from Outlook" aria-label="Remove from Outlook">✕</button>`}</div>`;
 }
 
 async function renderOutlookPage(){
@@ -4686,7 +4791,7 @@ async function renderOutlookPage(){
   }
   if(signedOut)signedOut.style.display='none';
   if(content)content.style.display='';
-  renderCalendarSource(token);
+  renderCalendarSource(token);wireCalendarDrag();
   updateOutlookViewButtons();
   document.getElementById('calendar-week').style.display=_outlookView==='week'?'grid':'none';
   document.getElementById('calendar-month').style.display=_outlookView==='month'?'grid':'none';
@@ -4711,7 +4816,7 @@ async function renderOutlookWeek(token){
       const ds=localDateStr(d);
       const dayEvents=events.filter(e=>eventCoversDay(e,ds));
       const isToday=ds===TODAYSTR;
-      return `<div style="border:0.5px solid ${isToday?'var(--blue)':'var(--border)'};border-radius:var(--radius);padding:8px 7px;background:${isToday?'var(--blue-bg)':'var(--bg2)'};min-height:96px">
+      return `<div class="cal-day" data-day="${ds}" style="border:0.5px solid ${isToday?'var(--blue)':'var(--border)'};border-radius:var(--radius);padding:8px 7px;background:${isToday?'var(--blue-bg)':'var(--bg2)'};min-height:96px">
         <div class="flb" style="margin-bottom:6px">
           <div><div style="font-size:11px;color:var(--text3)">${d.toLocaleDateString('en-IE',{weekday:'short'})}</div><div style="font-size:14px;font-weight:600">${d.getDate()}</div></div>
           <button class="btn-icon" style="font-size:14px;color:var(--blue)" onclick="openModal('calEvent',{date:'${ds}'})" title="Add">+</button>
@@ -4757,12 +4862,12 @@ async function renderOutlookMonth(token){
       const inMonth=d.getMonth()===viewMonth.getMonth();
       const dayEvents=events.filter(e=>eventCoversDay(e,ds));
       const isToday=ds===TODAYSTR;
-      return `<div style="border:0.5px solid ${isToday?'var(--blue)':'var(--border)'};border-radius:var(--radius);padding:5px;min-height:68px;background:${isToday?'var(--blue-bg)':'var(--bg2)'};opacity:${inMonth?1:.4}">
+      return `<div class="cal-day" data-day="${ds}" style="border:0.5px solid ${isToday?'var(--blue)':'var(--border)'};border-radius:var(--radius);padding:5px;min-height:68px;background:${isToday?'var(--blue-bg)':'var(--bg2)'};opacity:${inMonth?1:.4}">
         <div class="flb" style="margin-bottom:3px">
           <span style="font-size:11px;font-weight:600">${d.getDate()}</span>
           <button class="btn-icon" style="font-size:11px;padding:0;color:var(--blue)" onclick="openModal('calEvent',{date:'${ds}'})" title="Add">+</button>
         </div>
-        ${dayEvents.slice(0,2).map(e=>`<div onclick="editOutlookEvent('${uiEsc(e.id)}')" style="cursor:pointer;font-size:9.5px;padding:1px 3px;background:var(--bg);border-radius:4px;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${uiEsc(e.subject||'')}">${e.isAllDay?'📌 ':''}${uiEsc(e.subject||'(No title)')}</div>`).join('')}
+        ${dayEvents.slice(0,2).map(e=>{const ro=!eventEditable(e);return `<div onclick="${ro?'showReadOnlyEvent':'editOutlookEvent'}('${uiEsc(e.id)}')"${ro?'':` draggable="true" data-ev="${uiEsc(e.id)}"`} style="cursor:pointer;font-size:9.5px;padding:1px 3px;background:var(--bg);border-radius:4px;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${ro?';opacity:.75':''}" title="${uiEsc((e.subject||'')+(ro?' · read-only ('+(e._cal||'')+')':''))}">${ro?'🔒 ':''}${e.isAllDay?'📌 ':''}${uiEsc(e.subject||'(No title)')}</div>`;}).join('')}
         ${dayEvents.length>2?`<div style="font-size:9px;color:var(--text3)">+${dayEvents.length-2} more</div>`:''}${dueCountLine(ds)}
       </div>`;
     }).join('');
@@ -4817,7 +4922,7 @@ async function renderOutlookAgenda(token){
               <span class="pn">${uiEsc(e.subject||'(No title)')}</span>
               ${e.isAllDay?'<span class="tag tp" style="margin-left:6px">All day</span>':`<div style="font-size:11px;color:var(--text3);margin-top:2px">${new Date(e.start.dateTime).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'})} – ${new Date(e.end.dateTime).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'})}</div>`}
             </div>
-            <div class="fl" style="gap:2px"><button class="btn-icon" onclick="editOutlookEvent('${uiEsc(e.id)}')" title="Edit">✎</button><button class="btn-icon" onclick="deleteOutlookEvent('${uiEsc(e.id)}')">✕</button></div>
+            ${eventEditable(e)?`<div class="fl" style="gap:2px"><button class="btn-icon" onclick="editOutlookEvent('${uiEsc(e.id)}')" title="Edit">✎</button><button class="btn-icon" onclick="deleteOutlookEvent('${uiEsc(e.id)}')">✕</button></div>`:`<button class="btn" style="font-size:11px;padding:3px 8px;min-height:0" onclick="showReadOnlyEvent('${uiEsc(e.id)}')">🔒 ${uiEsc(e._cal||'Read-only')}</button>`}
           </div>`).join('')}
         ${allDueTasks().filter(x=>x.due===ds).map(x=>`<div class="pi" style="cursor:pointer" onclick="navById('${x.page}')"><div><span class="pn">☐ ${uiEsc(x.text)}</span><div style="font-size:11px;color:var(--text3);margin-top:2px">Task due · ${uiEsc(x.source)}</div></div></div>`).join('')}
       </div>`;
@@ -4828,6 +4933,7 @@ async function renderOutlookAgenda(token){
 }
 
 async function deleteOutlookEvent(id){
+  if(_calById[id]&&!eventEditable(_calById[id])){showReadOnlyEvent(id);return;}
   if(!confirm('Remove this event from Outlook?'))return;
   const token=await getTokenSilent();
   if(!token)return;
@@ -4842,6 +4948,7 @@ async function deleteOutlookEvent(id){
 
 // Reads Graph's error message from a failed response, falling back to the HTTP status.
 async function graphError(res){
+  if(res.status===403)return 'Outlook says this calendar is read-only for you, so it can only be changed where it comes from';
   try{const j=await res.json();if(j&&j.error&&j.error.message)return String(j.error.message).replace(/\.\s*$/,'');}catch(e){}
   return 'HTTP '+res.status;
 }
@@ -6621,6 +6728,8 @@ function onNotesSearch(){_notesQ=(document.getElementById('notes-search')?.value
 const _calById={};
 function editOutlookEvent(id){
   const e=_calById[id];if(!e)return;
+  if(!eventEditable(e)){showReadOnlyEvent(id);return;}
+  setTimeout(()=>{const b=document.getElementById('modal-body');if(b&&S.activeModal&&S.activeModal.editId===id)b.insertAdjacentHTML('beforeend',hideEventButtons(e));},0);
   const multi=eventDays(e).length>1;
   openModal('calEvent',{date:(e.start.dateTime||'').slice(0,10)});
   Object.assign(S.activeModal,{editId:id,multiDay:multi});
@@ -7991,10 +8100,10 @@ function renderDayTimeline(){
   const now=new Date(),today=localDateStr(now),nowHM=now.toTimeString().slice(0,5),nowMs=now.getTime(),items=[];
   const kind=k=>`<span class="tl-kind">${k}</span>`;
   // meetings
-  if(_homeCal.state==='ok')(_homeCal.events||[]).filter(e=>e.start&&eventCoversDay(e,today)).forEach(e=>{
+  if(_homeCal.state==='ok'&&!S.homeHideMeetings)(_homeCal.events||[]).filter(e=>e.start&&eventCoversDay(e,today)).forEach(e=>{
     const t=eventTimeLabel(e,today),end=((e.end&&e.end.dateTime)||'').slice(11,16),allDay=e.isAllDay||!t||t.startsWith('→');
     const past=!allDay&&((e.end&&e.end.dateTime)||'').slice(0,10)===today&&end<=nowHM;
-    items.push({k:allDay?'00:00':t,when:allDay?'All day':t,cls:past?'done':'',html:dayRow({cls:past?'past':'',title:e.subject||'(No title)',sub:(!allDay&&end?'until '+end:'')+(e.location&&e.location.displayName?(end?' · ':'')+e.location.displayName:''),after:kind('Meeting')})});
+    items.push({k:allDay?'00:00':t,when:allDay?'All day':t,cls:past?'done':'',html:dayRow({cls:past?'past':'',title:e.subject||'(No title)',sub:(!allDay&&end?'until '+end:'')+(e.location&&e.location.displayName?(end?' · ':'')+e.location.displayName:''),after:kind('Meeting')+`<button class="btn day-act" style="padding:3px 8px" onclick="hideEventFromHarvey('${uiEsc(e.id)}',false)" title="Hide this event in Harvey (Outlook is not changed)">Hide</button>`})});
   });
   // planned tasks and sessions
   (S.weekPlan||[]).filter(e=>e.date===today).map(e=>({e,x:planEntry(e)})).filter(o=>o.x).forEach(o=>{
@@ -8039,7 +8148,8 @@ function renderDayTimeline(){
   if(items.length&&!nowPlaced)h+=`<div class="tl-now" aria-label="Now ${nowHM}"><span>${nowHM}</span><i></i><span></span></div>`;
   const left=items.filter(i=>!/done/.test(i.cls||'')).length;
   const cal=_homeCal.state==='out'?`<div class="day-sub" style="margin-top:8px">Meetings show here once you sign in on the <a onclick="navById('calendar')" style="cursor:pointer">Calendar page</a>.</div>`:_homeCal.state==='err'?'<div class="day-sub" style="margin-top:8px">Couldn\'t load today\'s meetings.</div>':'';
-  el.innerHTML=dayHead('Today',left?left+' to go':'',`<button class="btn day-act" onclick="navById('planner')">Planner</button>`)+
+  const mtgBtn=_homeCal.state==='ok'?`<button class="btn day-act" onclick="S.homeHideMeetings=!S.homeHideMeetings;saveState();renderDayTimeline()" aria-pressed="${!S.homeHideMeetings}" title="Show or hide Outlook meetings on this timeline">${S.homeHideMeetings?'Show meetings':'Hide meetings'}</button>`:'';
+  el.innerHTML=dayHead('Today',left?left+' to go':'',mtgBtn+`<button class="btn day-act" onclick="navById('planner')">Planner</button>`)+
     (items.length?`<div class="tl">${h}</div>`:`<div class="day-empty">Nothing scheduled today. Put tasks and workouts on the <a onclick="navById('planner')" style="cursor:pointer">Week planner</a>.</div>`)+cal;
 }
 // Tasks due today or overdue that aren't on today's timeline (work and personal together)
